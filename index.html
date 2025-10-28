@@ -1,0 +1,86 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Local TTS + STT Demo (No card)</title>
+  <style>
+    body { font-family: Arial; max-width:700px; margin:30px auto; padding:10px; }
+    textarea { width:100%; }
+    button { padding:8px 12px; margin:6px 4px; }
+    #voices { width:100%; margin-top:6px; }
+  </style>
+</head>
+<body>
+  <h2>Local TTS (speechSynthesis) & STT (SpeechRecognition)</h2>
+
+  <label>Text:</label><br>
+  <textarea id="text" rows="4">Hello Rosie!</textarea><br>
+
+  <label for="voices">Voice:</label>
+  <select id="voices"></select><br>
+
+  <button id="speak">Speak (TTS)</button>
+  <button id="record">Record (STT)</button>
+
+  <div id="status" style="margin-top:10px;"></div>
+  <div style="margin-top:8px;">Transcript: <span id="trans">—</span></div>
+
+<script>
+  const synth = window.speechSynthesis;
+  const voicesSelect = document.getElementById('voices');
+  let voices = [];
+
+  function populateVoices() {
+    voices = synth.getVoices();
+    voicesSelect.innerHTML = '';
+    voices.forEach((v, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = `${v.name} — ${v.lang}${v.default ? ' (default)' : ''}`;
+      voicesSelect.appendChild(opt);
+    });
+  }
+
+  populateVoices();
+  if (speechSynthesis.onvoiceschanged !== undefined) {
+    speechSynthesis.onvoiceschanged = populateVoices;
+  }
+
+  function speakText(text) {
+    const u = new SpeechSynthesisUtterance(text);
+    const selectedIndex = voicesSelect.value;
+    if (voices[selectedIndex]) u.voice = voices[selectedIndex];
+    u.lang = 'en-US';
+    synth.speak(u);
+  }
+
+  document.getElementById('speak').addEventListener('click', () => {
+    speakText(document.getElementById('text').value);
+  });
+
+  const recordBtn = document.getElementById('record');
+  const status = document.getElementById('status');
+  const transEl = document.getElementById('trans');
+
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    recordBtn.disabled = true;
+    recordBtn.textContent = "STT not supported";
+  } else {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+
+    recognition.onstart = () => status.textContent = "Listening...";
+    recognition.onend = () => status.textContent = "";
+    recognition.onresult = (e) => {
+      const txt = e.results[0][0].transcript;
+      transEl.textContent = txt;
+      document.getElementById('text').value = txt;
+    };
+
+    recordBtn.addEventListener("click", () => recognition.start());
+  }
+</script>
+</body>
+</html>
